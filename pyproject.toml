@@ -37,3 +37,5 @@ testpaths = ["tests"]
 
 [tool.setuptools.package-data]
 endless_voices = ["review.html", "sample_viewer.html"]
+
+"endless_voices.play" = ["*.html", "*.css", "*.js"]

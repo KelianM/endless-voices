@@ -8,3 +8,6 @@ Model weights, databases and generated outputs stay in ignored `data/local/` or 
 
 [Retrieval embeddings](retrieval-embeddings/README.md) records the comparison of embedding
 model sizes and passage versus scene retrieval.
+
+[Gemma 4 12B locally](gemma12b-local/README.md) records inference memory, latency,
+native tool compatibility and a small writing comparison against saved 31B results.

@@ -1,0 +1,13 @@
+{
+  "source": "mlx-community/gemma-4-12B-it-8bit",
+  "revision": "200bb6db075e137a4deb08838865ac4ddb86292e",
+  "label": "gemma12b8bit",
+  "path": "data/local/hub/models--mlx-community--gemma-4-12B-it-8bit/snapshots/200bb6db075e137a4deb08838865ac4ddb86292e",
+  "context_ceiling": 16384,
+  "max_output_tokens": 1024,
+  "prefill_step_size": 64,
+  "max_input_tokens": 8192,
+  "tokenizer_options": {
+    "extra_special_tokens": {}
+  }
+}

@@ -207,3 +207,82 @@ def charge(model, response):
         cached = usage.get("input_tokens_details", {}).get("cached_tokens", 0)
         input_cost = (usage["input_tokens"] - cached) * incoming + cached * cache
     return (input_cost + usage["output_tokens"] * outgoing) / 1_000_000
+
+
+def stream(body, key, timeout_seconds, emit):
+    """Stream public text and activity, returning the complete native response."""
+    headers = ({"x-api-key": key, "anthropic-version": "2023-06-01"}
+               if is_anthropic(body["model"]) else {"Authorization": "Bearer " + key})
+    request = urllib.request.Request(
+        endpoint(body["model"]), data=json.dumps({**body, "stream": True}).encode(),
+        headers={**headers, "Content-Type": "application/json", "Accept": "text/event-stream"})
+    with urllib.request.urlopen(request, timeout=timeout_seconds) as handle:
+        return collect_stream(handle, is_anthropic(body["model"]), emit)
+
+
+def stream_events(handle):
+    """Decode complete JSON events from a provider's server-sent event stream."""
+    lines = []
+    for raw in handle:
+        line = raw.decode("utf-8").rstrip("\r\n")
+        if line.startswith("data:"):
+            lines.append(line[5:].lstrip(" "))
+        elif not line and lines:
+            payload = "\n".join(lines)
+            lines = []
+            if payload != "[DONE]":
+                yield json.loads(payload)
+
+
+def collect_stream(handle, anthropic, emit):
+    """Retain signed reasoning and tool arguments without exposing private blocks."""
+    response, arguments = None, {}
+    for event in stream_events(handle):
+        kind = event.get("type")
+        if kind == "error":
+            raise ValueError(event.get("error", {}).get("message")
+                             or event.get("message") or "Provider stream failed")
+        if not anthropic:
+            if kind == "response.output_text.delta":
+                emit({"type": "text_delta", "text": event["delta"]})
+            elif kind == "response.output_item.added":
+                item_type = event["item"].get("type")
+                if item_type == "reasoning":
+                    emit({"type": "status", "message": "Thinking"})
+                elif item_type == "function_call":
+                    emit({"type": "status", "message": "Preparing an archive lookup"})
+            elif kind in {"response.completed", "response.incomplete", "response.failed"}:
+                return event["response"]
+            continue
+        if kind == "message_start":
+            response = deepcopy(event["message"])
+        elif kind == "content_block_start":
+            block = deepcopy(event["content_block"])
+            response["content"].append(block)
+            if block["type"] in {"thinking", "redacted_thinking"}:
+                emit({"type": "status", "message": "Thinking"})
+            elif block["type"] == "tool_use":
+                emit({"type": "status", "message": "Preparing an archive lookup"})
+        elif kind == "content_block_delta":
+            index, delta = event["index"], event["delta"]
+            block = response["content"][index]
+            if delta["type"] == "input_json_delta":
+                arguments[index] = arguments.get(index, "") + delta["partial_json"]
+            else:
+                fields = {"text_delta": "text", "thinking_delta": "thinking",
+                          "signature_delta": "signature"}
+                field = fields.get(delta["type"])
+                if field:
+                    block[field] = block.get(field, "") + delta[field]
+                if field == "text":
+                    emit({"type": "text_delta", "text": delta["text"]})
+        elif kind == "content_block_stop":
+            index = event["index"]
+            if index in arguments:
+                response["content"][index]["input"] = json.loads(arguments.pop(index))
+        elif kind == "message_delta":
+            response.update(event["delta"])
+            response.setdefault("usage", {}).update(event.get("usage", {}))
+        elif kind == "message_stop" and response is not None:
+            return response
+    raise ValueError("Provider stream ended before completion")

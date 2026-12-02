@@ -279,7 +279,7 @@ def test_native_export_rejects_ineligible_tool_text():
 def test_preflight_counts_tools_against_local_input_budget(recorded):
     # A prompt can fit the model ceiling yet exceed Gemma's configured input allowance.
     def render(messages, *, tools, **kwargs):
-        assert len(tools) == 3 and "Retrieve context" in messages[0]["content"]
+        assert len(tools) == 5 and "Retrieve context" in messages[0]["content"]
         return "rendered"
 
     tokenizer = SimpleNamespace(apply_chat_template=render,

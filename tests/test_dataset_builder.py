@@ -657,7 +657,7 @@ def test_raw_context_reconstruction_excludes_target_and_shared_mutation(tmp_path
     with SceneDatabase.create(tmp_path / "context.sqlite", blocks, Encoder()) as database:
         index = next(i for i in range(len(dataset)) if dataset.context_pool(i).blocks)
         session = dataset.retrieval_session(index, database)
-        matches = session.call_tool("search_context", {})
+        matches = session.call_tool("search_context", {"method": "vector"})
         assert matches
         passages = session.call_tool("read_context", {"ids": [m["id"] for m in matches]})
         assert all(dataset.target(index) not in passage["text"] for passage in passages)

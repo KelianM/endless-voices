@@ -3,7 +3,6 @@
 import importlib.metadata
 import json
 import time
-import urllib.error
 from pathlib import Path
 
 from endless_voices import artifacts, context_generation
@@ -17,35 +16,7 @@ from endless_voices.context_generation import (
     local_tool_results,
     tool_loop,
 )
-
-
-def quantize_full_history(caches, full_cache_type, *, bits=8, group_size=64):
-    """Convert full-history caches while preserving all other cache objects."""
-    return [
-        c.to_quantized(bits=bits, group_size=group_size) if type(c) is full_cache_type else c
-        for c in caches
-    ]
-
-
-def local_cache(model, cfg, row):
-    """Build the configured KV cache for a single model request."""
-    cache_options = {
-        "kv_bits": cfg.get("kv_bits"),
-        "kv_group_size": cfg.get("kv_group_size", 64),
-        "quantized_kv_start": cfg.get("quantized_kv_start", 0),
-    }
-    if cfg.get("kv_scope") == "full_history":
-        from mlx_lm.models.cache import KVCache, make_prompt_cache
-
-        caches = quantize_full_history(
-            make_prompt_cache(model),
-            KVCache,
-            bits=cfg["kv_bits"],
-            group_size=cfg.get("kv_group_size", 64),
-        )
-        cache_options = {"prompt_cache": caches}
-        row["cache_types"] = [type(c).__name__ for c in caches]
-    return cache_options
+from endless_voices.inference import hosted_request, local_cache
 
 
 def local(root, config):
@@ -279,51 +250,6 @@ def hosted_dialogue(root, path, model, session, limit, counter, key, budget, tim
     save(path.parent / (path.name + ".retrieval.json"), trace)
     row = {**row, "sample_id": path.name, "elapsed_seconds": time.monotonic() - started,
            **request_totals(rows), "request_count": len(rows)}
-    save(path.parent / (path.name + ".result.json"), row)
-    return row
-
-
-def hosted_request(root, path, body, key, budget, timeout_seconds):
-    """Record one paid generation request and reserve its cost before sending."""
-    from endless_voices import providers
-
-    model = body["model"]
-    if budget is not None and model not in providers.RATES:
-        raise ValueError("No price configured for this model; cannot enforce a dollar budget")
-    reserved = 0.0
-    for request in root.rglob("*.request.json") if budget is not None else []:
-        result = request.with_name(request.name.replace(".request.", ".result."))
-        cost = read(result).get("estimated_cost_usd") if result.exists() else None
-        amount = read(request)["reservation_usd"] if cost is None else cost
-        if amount is None:
-            raise ValueError("Earlier requests have unknown costs; cannot enforce a dollar budget")
-        reserved += amount
-    reserve = providers.reservation(body) if model in providers.RATES else None
-    if budget is not None and reserved + reserve > budget:
-        raise ValueError("Hosted screen budget exhausted")
-    save(path.parent / (path.name + ".request.json"), {"body": body, "reservation_usd": reserve})
-    row = {"sample_id": path.name, "status": "failed", "response": ""}
-    started = time.monotonic()
-    try:
-        response = providers.send(body, key, timeout_seconds)
-        row.update(
-            api_response=response,
-            estimated_cost_usd=providers.charge(model, response),
-            response=providers.text(model, response),
-        )
-        providers.validate(model, response, allow_tools=bool(body.get("tools")))
-        row["status"] = "ok"
-    except urllib.error.HTTPError as error:
-        row["error"] = f"HTTP {error.code}"
-        try:
-            message = json.loads(error.read()).get("error", {}).get("message")
-            if isinstance(message, str):
-                row["error"] += ": " + message
-        except (ValueError, AttributeError):
-            pass
-    except Exception as error:
-        row["error"] = type(error).__name__
-    row["elapsed_seconds"] = time.monotonic() - started
     save(path.parent / (path.name + ".result.json"), row)
     return row
 
