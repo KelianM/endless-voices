@@ -1,0 +1,17 @@
+{
+  "source": "mlx-community/gemma-4-12B-it-4bit",
+  "revision": "73bcf09092aa277861d5a191b989b666f7f32e8f",
+  "label": "gemma12b",
+  "path": "data/local/hub/models--mlx-community--gemma-4-12B-it-4bit/snapshots/73bcf09092aa277861d5a191b989b666f7f32e8f",
+  "context_ceiling": 16384,
+  "max_output_tokens": 1024,
+  "prefill_step_size": 64,
+  "kv_bits": 8,
+  "kv_group_size": 64,
+  "quantized_kv_start": 0,
+  "kv_scope": "full_history",
+  "max_input_tokens": 8192,
+  "tokenizer_options": {
+    "extra_special_tokens": {}
+  }
+}

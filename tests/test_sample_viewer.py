@@ -118,7 +118,8 @@ def test_live_turns_keep_evidence_without_sending_authored_target(tmp_path, monk
     # A follow-up must retain tool evidence while the withheld answer stays server-side.
     from types import SimpleNamespace
 
-    from endless_voices import live_viewer, providers
+    from endless_voices import providers
+    from endless_voices.play import session as live_viewer
 
     data, datasets = viewer.viewer_data(FIXTURE)
     data["live"] = {"models": [{"id": model}]}
@@ -135,13 +136,13 @@ def test_live_turns_keep_evidence_without_sending_authored_target(tmp_path, monk
         return [{"id": "evidence", "scene_id": "evidence", "text": "Earlier event"}]
     session.call_tool = retrieve
     monkeypatch.setattr(datasets["train"], "retrieval_session", lambda i, db: session)
-    app = live_viewer.LiveViewer(data, datasets, {"context": {
+    app = live_viewer.PlaySession(data, datasets, {"context": {
         "hosted_max_input_tokens": {model: 8192}}}, tmp_path, 1)
     app.database = object()
     app.counter = SimpleNamespace(messages=lambda messages: 10)
     monkeypatch.setattr(providers, "load_key", lambda *args: "test")
     bodies = []
-    def ask(root, path, body, *args):
+    def ask(root, path, body, *args, **kwargs):
         from copy import deepcopy
         bodies.append(deepcopy(body))
         call_turn = len(bodies) % 2 == 1
@@ -168,7 +169,8 @@ def test_live_turns_keep_evidence_without_sending_authored_target(tmp_path, monk
     assert "My follow-up" in json.dumps(bodies[2])
     assert datasets["train"].target(0) not in json.dumps(bodies)
     with pytest.raises(ValueError, match="does not belong"):
-        app.reply({"model": model, "sample_id": "wrong", "session_id": first["session_id"]})
+        app.reply({"model": model, "sample_id": "fixture-validation",
+                   "session_id": first["session_id"]})
 
 
 def test_catalogue_paginates_and_excludes_non_chat_models(monkeypatch):

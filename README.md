@@ -140,41 +140,54 @@ fail rather than being truncated. The model's tokenizer determines the required 
 
 `endless-voices generate --help` describes saved-response generation.
 
-Browse prepared scenes and play continuations in the local reader:
+Explore prepared scenes in the game playground:
 
 ```sh
-endless-voices view-samples --serve \
+endless-voices play \
   --manifest outputs/prepared-scenes/manifest.json --split all \
-  --config configs/benchmark.json \
+  --config configs/play.json \
   --run outputs/benchmark/gpt-6-luna
 ```
 
-The reader includes all splits by default; use `--split` to narrow them. Scenes without
-saved generations remain available for browsing and live play.
+Set `context.index` in the play configuration to the scene index built by `index-context`.
+Existing viewer configurations also work. `view-samples --serve` opens the same playground.
+The [play package](src/endless_voices/play/README.md) owns the interface, server and live
+conversations independently of benchmark orchestration.
 
-`--run` is optional and repeatable. Each folder can be a generation run or a benchmark's
-model folder for the same dataset. Use **Play this scene**, start before
-the target or after a saved response, then select an authored player choice when the starting scene has a choice menu, or type
-your own response. Choices come from the source interpreter and respect display conditions.
-After the first continuation, the choice menu disappears and the reply box stays blank.
-Prepared datasets must be rebuilt to include the authored choices. The original target stays
-out of live requests and remains visible under **In the game**. Each live reply exposes its
-tool calls, arguments and results under **Model activity**. Retrieval eligibility stays fixed at the scene's starting state;
-the reader does not advance game conditions or mission chains.
+Choose an encounter, select a model, then use an authored player choice or write dialogue
+or an action. Scenes without choices can begin with an empty reply. Conversations and
+unfinished replies remain available when switching scenes or models within the page.
+**Restart** starts a fresh conversation for the selected scene and model.
 
-The selector loads text-model IDs from OpenAI and Anthropic using `.env`, plus downloaded
+**Ship's log** shows actual archive lookups as they execute, with expandable arguments and
+results. Hosted dialogue streams as text arrives. Local models show generation status and
+live lookups, then reveal the parsed response when generation finishes. Thinking indicators
+report model activity; private reasoning is not displayed. A failed turn keeps the last
+completed conversation and the player's unsent reply.
+
+**Compare responses** shows the authored continuation, a selected saved response and the
+latest live reply. `--run` is optional and repeatable; each folder must belong to the same
+dataset. **Start from → Selected saved response** continues the response selected in that
+comparison. The authored target is never sent to the live model. The original sample reader
+remains available through **Sample reader**; use `view-samples --output samples.html` for a
+standalone export.
+
+The playground is a scene sandbox. Dialogue can diverge, but retrieval eligibility and game
+conditions remain fixed at the starting encounter. Narrated travel or mission completion
+does not advance authored mission chains. Authored choices appear only at the opening;
+subsequent turns use free-form replies.
+
+The model selector discovers OpenAI and Anthropic text models using `.env`, plus downloaded
 models in `local_configs`. Provider listings do not guarantee native tool support; rejected
-requests appear as errors. Local MLX models use `data/local/screen-env/bin/python` (override
-with `local_python` in the configuration), loading one model at a time. Local input budgets
-come from their existing configurations; Gemma stays at 8192. Hosted play uses the provider’s
-context window without an additional viewer cap. Model activity shows provider-reported
-input usage for the final request. Benchmark budgets remain separately configured.
+requests appear as errors. Local MLX models use `data/local/screen-env/bin/python`, overridable
+with `local_python`, and retain their configured input limits. Hosted requests use the
+provider's context window. A live reply stops after sixteen retrieval rounds.
 
-Hosted replies are billed to your API account. `--budget` optionally caps estimated spending
-for models with known prices; other models report an unavailable cost estimate. Conversation
-and request logs go to a new `outputs/play-*` folder, or `--live-output`. Browser conversations
-last until a restart or page reload; download the transcript to keep it. To export a reader
-without live generation, use `--output samples.html` instead of `--serve`.
+Hosted replies are billed to your API account. `--budget` caps estimated spending for models
+with configured prices. Requests with unknown final costs retain their spending reservation.
+Conversation and request logs go to a new `outputs/play-*` folder, or `--live-output`.
+Browser conversations last until page reload or server restart; **Export log** saves the
+visible conversation and activity. The server handles one generation at a time on loopback.
 
 ## Benchmark
 

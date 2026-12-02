@@ -39,7 +39,13 @@ def dynamic_messages(messages, history_count):
         "\n\nRetrieve context as needed while composing the continuation. "
         + (f"{history_count} eligible history scenes are available. "
            if history_count else "No eligible mission history is available at any depth. ")
-        + "Use the mission history map and read_context IDs for continuity. "
+        + "Use get_mission to inspect eligible scenes and neighboring missions, then "
+        "read_context with their scene IDs for continuity. The supplied mission values "
+        "and history describe the starting state. "
+        "Use lookup_glossary for available authored descriptions of named places and equipment. "
+        "Search and mission navigation default to history. Request references explicitly only "
+        "for independent writing examples, not current mission facts. "
+        "Search supports keyword matching and vector similarity. "
         "Search accepts your own queries and excludes scenes already retrieved. "
         "Writing references are independent examples, not events in this playthrough. "
         "Earlier scenes have already happened; write at the current scene and location. "
@@ -49,11 +55,14 @@ def dynamic_messages(messages, history_count):
     return messages
 
 
-def tool_loop(session, conversation, ask, continue_with, fits, trace, *, selected_ids=()):
+def tool_loop(session, conversation, ask, continue_with, fits, trace, *, selected_ids=(),
+              emit=lambda event: None, max_turns=None):
     """Retrieve and generate until a complete response contains no tool calls."""
     selected = set(selected_ids)
     trace.update(turns=[], selected_scene_ids=sorted(selected))
     while True:
+        if max_turns is not None and len(trace["turns"]) >= max_turns:
+            raise ValueError("Retrieval turn limit reached; try a more specific reply")
         if not fits(conversation):
             raise ValueError("Native conversation exceeds the dynamic input budget")
         response, calls = ask(conversation, len(trace["turns"]))
@@ -61,12 +70,20 @@ def tool_loop(session, conversation, ask, continue_with, fits, trace, *, selecte
             return conversation, response
         results = [{"error": "Tool result exceeds the remaining input budget"} for _ in calls]
         for index, call in enumerate(calls):
+            event_id = f"{len(trace['turns'])}-{index}"
+            emit({"type": "tool_start", "id": event_id, "call": call})
             try:
                 arguments = call["arguments"]
                 if isinstance(arguments, str):
                     arguments = json.loads(arguments)
                 session.selected_scene_ids = set(selected)
                 documents = session.call_tool(call["name"], arguments)
+                if isinstance(documents, dict):
+                    results[index] = documents
+                    if not fits(continue_with(conversation, response, calls, results)):
+                        results[index] = {"error": "Tool result exceeds the remaining input budget"}
+                    emit({"type": "tool_result", "id": event_id, "result": results[index]})
+                    continue
                 result = {"documents": [], "omitted_documents": len(documents)}
                 results[index] = result
                 for document in documents:
@@ -78,6 +95,7 @@ def tool_loop(session, conversation, ask, continue_with, fits, trace, *, selecte
                 selected.update(d["scene_id"] for d in result["documents"])
             except (ValueError, TypeError, KeyError) as error:
                 results[index] = {"error": str(error)}
+            emit({"type": "tool_result", "id": event_id, "result": results[index]})
         trace["turns"].append({"calls": calls, "results": results})
         trace["selected_scene_ids"] = sorted(selected)
         conversation = continue_with(conversation, response, calls, results)
@@ -168,7 +186,18 @@ def verify_tool_context(pool, messages, selected_ids):
                    else [part["content"] for part in message.get("content", [])
                          if isinstance(part, dict) and part.get("type") == "tool_result"])
         for output in outputs:
-            for document in json.loads(output).get("documents", []):
+            result = json.loads(output)
+            if "overview" in result:
+                from endless_voices.knowledge import KnowledgeSession
+
+                overview = result["overview"]
+                expected = KnowledgeSession(None, pool).get_mission(
+                    mission=overview["mission"],
+                    include_neighbors=overview["include_neighbors"],
+                    kind=overview["kind"], record=False)
+                if result != expected:
+                    raise ValueError("Mission overview differs from eligible context")
+            for document in result.get("documents", []):
                 expected = allowed.get(document["id"])
                 actual = (document["scene_id"], document["kind"],
                           document.get("text", document.get("excerpt")))

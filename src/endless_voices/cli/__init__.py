@@ -9,6 +9,7 @@ COMMANDS = {
     "fetch-sources": "fetch_sources",
     "inventory-sources": "inventory_sources",
     "view-samples": "view_samples",
+    "play": "play",
     "train": "train",
     "chat": "chat",
     "generate": "generate",

@@ -5,6 +5,7 @@ from copy import deepcopy
 import pytest
 
 from endless_voices.context import ContextPool
+from endless_voices.knowledge import KnowledgeSession
 from endless_voices.retrieval import RetrievalSession, SceneDatabase, passage_chunks, scene_id
 
 
@@ -69,14 +70,14 @@ def test_history_depth_and_reference_tools_keep_distinct_provenance(tmp_path):
     source = pool()
     with SceneDatabase.create(tmp_path / "scenes.db", source.blocks + source.references,
                               Encoder()) as database:
-        session = RetrievalSession(database, source)
+        session = KnowledgeSession(database, source)
         assert session.get_history(0) == []
         history = session.call_tool("get_history", {"depth": 1})
         assert [entry["mission"] for entry in history] == ["parent"]
         assert history[0]["depth"] == 1
         assert "A starship departs." in history[0]["text"]
         assert len(session.get_history(2)) == 2
-        references = session.call_tool("search_context", {"kind": "reference"})
+        references = session.call_tool("search_context", {"kind": "reference", "method": "vector"})
         assert len(references) == 1
         assert references[0]["kind"] == "reference"
         assert "not current playthrough" in references[0]["usage"]
@@ -86,7 +87,7 @@ def test_history_depth_and_reference_tools_keep_distinct_provenance(tmp_path):
         assert "A reference voice" in read[0]["text"]
         assert session.trace[-1]["result_ids"] == [references[0]["id"]]
         assert {tool["function"]["name"] for tool in session.tool_schemas} == {
-            "get_history", "search_context", "read_context"}
+            "get_mission", "get_history", "search_context", "read_context", "lookup_glossary"}
 
 
 def test_scene_index_never_substitutes_another_rendered_state_or_partial_scene(tmp_path):
@@ -348,9 +349,9 @@ def test_scene_expansion_returns_neighboring_answer_and_counts_distinct_scenes(t
     with SceneDatabase.create(tmp_path / "scenes.db",
                               [*source.blocks, *source.references, hidden_variant],
                               RankedEncoder()) as database:
-        session = RetrievalSession(database, source)
+        session = KnowledgeSession(database, source)
         expanded = session.call_tool("search_context", {
-            "query": "starship", "kind": "history", "limit": 2})
+            "query": "starship", "kind": "history", "limit": 2, "method": "vector"})
         assert [document["id"] for document in expanded] == [scene_id(first), scene_id(second)]
         assert expanded[0]["lines"] == [10, 11, 12]
         assert "aboard the Peregrine" in expanded[0]["text"]
@@ -362,7 +363,8 @@ def test_scene_expansion_returns_neighboring_answer_and_counts_distinct_scenes(t
         assert trace["arguments"]["expand_scenes"] is True
         assert trace["matched_passages"][0] == {"scene_id": scene_id(first), **match}
         assert trace["result_ids"] == [scene_id(first), scene_id(second)]
-        raw = session.search_context("starship", kind="history", limit=2, expand_scenes=False)
+        raw = session.search_context("starship", kind="history", limit=2,
+                                     expand_scenes=False, method="vector")
         assert len(raw) == 2
         assert all(document["scene_id"] == scene_id(first) for document in raw)
         assert raw[0]["id"] == match["id"]

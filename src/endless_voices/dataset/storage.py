@@ -145,9 +145,9 @@ class SceneDataset(Sequence):
 
     def retrieval_session(self, index, database):
         """Bind retrieval tools to one scene's reconstructed eligible context."""
-        from endless_voices.retrieval import RetrievalSession
+        from endless_voices.knowledge import KnowledgeSession
 
-        return RetrievalSession(database, self.context_pool(index))
+        return KnowledgeSession(database, self.context_pool(index))
 
 
 def implementation():

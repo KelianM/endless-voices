@@ -324,11 +324,15 @@ class RetrievalSession:
                              ("reference", self._pool.references)):
             for block in blocks:
                 sid = scene_id(block)
+                self._allowed[sid] = (kind, block)
+                if database is None:
+                    for chunk in passage_chunks(block):
+                        self._chunks[chunk["id"]] = (chunk, None)
+                    continue
                 source = authored_scene(block)
                 stored, chunks = database._get(scene_id(source))
                 if stored != source:
                     raise ValueError("Scene index does not match the eligible context")
-                self._allowed[sid] = (kind, block)
                 for source_chunk, runtime_chunk in zip(
                         passage_chunks(source), passage_chunks(block), strict=True):
                     self._chunks[runtime_chunk["id"]] = (
@@ -469,45 +473,3 @@ class RetrievalSession:
             raise ValueError("Scene is not eligible for this encounter")
         return self._record("read_context", {"ids": ids},
                             [self._document(sid, full=True) for sid in ids])
-
-    @property
-    def tool_schemas(self):
-        """Return JSON function schemas suitable for a model tool interface."""
-        return [
-            {"type": "function", "function": {
-                "name": "get_history", "description": "Read eligible mission history by depth.",
-                "parameters": {"type": "object", "properties": {
-                    "depth": {"type": "integer", "minimum": 0}},
-                    "required": ["depth"], "additionalProperties": False}}},
-            {"type": "function", "function": {
-                "name": "search_context", "description":
-                    "Search eligible passages and expand the best matches into complete scenes.",
-                "parameters": {"type": "object", "properties": {
-                    "query": {"type": "string", "description":
-                              "Search text; omit to use only the visible encounter."},
-                    "kind": {"type": "string", "enum": ["all", "history", "reference"]},
-                    "limit": {"type": "integer", "minimum": 1, "maximum": 100,
-                              "description": "Maximum distinct scenes, or passages if expansion "
-                                             "is disabled."},
-                    "expand_scenes": {"type": "boolean", "default": True,
-                                      "description": "Return full scenes with matching passage "
-                                                     "evidence; false returns passages only."}},
-                    "additionalProperties": False}}},
-            {"type": "function", "function": {
-                "name": "read_context", "description":
-                    "Read passages by id or complete parent scenes by scene_id.",
-                "parameters": {"type": "object", "properties": {
-                    "ids": {"type": "array", "items": {"type": "string"}}},
-                    "required": ["ids"], "additionalProperties": False}}},
-        ]
-
-    def call_tool(self, name, arguments):
-        """Dispatch one parsed tool call without exposing database-wide access."""
-        methods = {"get_history": self.get_history, "search_context": self.search_context,
-                   "read_context": self.read_context}
-        if name not in methods or not isinstance(arguments, dict):
-            raise ValueError("Unknown context tool or invalid arguments")
-        try:
-            return methods[name](**arguments)
-        except TypeError as error:
-            raise ValueError("Invalid context tool arguments") from error

@@ -1,0 +1,11 @@
+{
+  "api_timeout_seconds": 1800,
+  "local_configs": {
+    "gemma12b8bit": "experiments/gemma12b-local/model-8bit.json"
+  },
+  "context": {
+    "model": "Qwen/Qwen3-Embedding-0.6B",
+    "index": "data/local/context.sqlite"
+  },
+  "local_python": "data/local/gemma12b-env/bin/python"
+}

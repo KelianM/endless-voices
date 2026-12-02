@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endless Voices · Flight deck</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Endless Voices home"><span class="brand-icon" aria-hidden="true">✧</span> ENDLESS VOICES <span class="edition">FLIGHT DECK / 01</span></a>
+  <div class="top-actions"><span class="tag">SCENE SANDBOX</span><button id="compare-open">Compare responses <span aria-hidden="true">↗</span></button><a href="/samples" target="_blank" rel="noopener">Sample reader ↗</a></div>
+</header>
+<div class="workspace">
+<aside class="library" aria-label="Encounter library">
+  <div class="section-heading"><h2>Encounters</h2><span id="scene-count" class="counter"></span></div>
+  <p class="muted">A place to pick up the story.</p>
+  <label class="search-label"><span class="sr-only">Search encounters</span><input id="search" type="search" placeholder="Search missions, characters…"></label>
+  <div class="filters"><label>Identity<select id="identity"></select></label><label>Split<select id="split"></select></label></div>
+  <div id="scene-list" class="scene-list"></div>
+  <p id="empty" class="muted" hidden>No encounters match. Try another search.</p>
+  <nav class="library-pages" aria-label="Encounter pages"><button id="previous" aria-label="Previous encounters">←</button><span id="position" class="muted"></span><button id="next" aria-label="Next encounters">→</button></nav>
+  <div class="library-foot"><span class="signal-dot" aria-hidden="true"></span> LOCAL FLIGHT RECORDER<p>Conversations stay here while you explore. Export a log to keep a copy.</p></div>
+</aside>
+<main id="play">
+  <section class="scene-banner" aria-labelledby="mission">
+    <div class="orbit" aria-hidden="true"><div class="planet"></div><span class="orbit-dot"></span></div>
+    <div class="scene-heading"><p class="eyebrow" id="scene-phase">ENCOUNTER</p><h1 id="mission">Choose an encounter</h1><p id="scene-identity" class="muted"></p></div>
+    <div class="scene-bottom"><span id="scene-number" class="eyebrow"></span><button id="context-open" class="text-button">Scene briefing ↗</button></div>
+  </section>
+  <div class="conversation-heading"><div><span class="signal-dot" aria-hidden="true"></span><h2>Conversation</h2></div><div class="conversation-actions"><button id="download" class="text-button">Export log ↓</button><button id="restart" class="text-button">Restart ↺</button></div></div>
+  <div id="conversation" class="conversation" aria-label="Scene conversation"><div id="history"></div><div id="turns"></div><div id="pending" hidden><div class="turn-label">INCOMING TRANSMISSION <span class="pulse">•••</span></div><div id="pending-text" class="prose"></div></div></div>
+  <form id="composer" class="composer">
+    <div id="choices" class="choices" aria-label="Authored player choices"></div>
+    <div class="composer-top"><label for="reply">Your move, Captain.</label><span id="turn-count" class="muted">Opening encounter</span></div>
+    <textarea id="reply" rows="3" placeholder="Speak to the characters, ask a question, or describe what you do…" aria-describedby="reply-hint"></textarea>
+    <div class="composer-bottom"><p id="reply-hint" class="muted">Leave blank to hear the opening. ⌘ / Ctrl + Enter to send.</p><button id="send" class="primary" type="submit">Begin encounter <span aria-hidden="true">↗</span></button></div>
+    <p id="error" class="error" role="alert" hidden></p>
+  </form>
+  <p class="sandbox-note">Conversation sandbox · Dialogue can diverge. Mission conditions stay at the starting scene.</p>
+</main>
+<aside class="telemetry" aria-label="Model and activity">
+  <section class="voice-settings"><p class="eyebrow">VOICE LINK</p><label for="model">Conversation model</label><select id="model"></select><p id="model-note" class="muted"></p>
+    <label for="start">Start from</label><select id="start"><option value="scene">Opening encounter</option><option value="saved">Selected saved response</option></select><p id="start-note" class="muted"></p>
+  </section>
+  <section class="activity-section"><div class="section-heading"><h2>Ship's log</h2><span class="tag" id="activity-state">STANDBY</span></div><p id="status" class="activity-status" role="status">Ready when you are.</p><div id="activity" class="activity"><p class="muted">Archive searches and scene lookups appear here as they happen.</p></div></section>
+  <div class="telemetry-foot"><p class="muted">The log shows real model activity and retrieved evidence. “Thinking” is a status, not a private reasoning trace.</p><p id="budget" class="muted"></p><details id="provider-errors" hidden><summary>Connection details</summary><p id="provider-error-text" class="muted"></p></details></div>
+</aside>
+</div>
+<dialog id="comparison" aria-labelledby="comparison-title"><div class="dialog-header"><div><p class="eyebrow">WRITING ROOM</p><h2 id="comparison-title">One encounter. Different voices.</h2></div><button id="compare-close" aria-label="Close comparison">✕</button></div><p class="muted">The original follows its authored choice. Your conversation may take another path.</p><label class="run-select">Saved run<select id="saved-run"></select></label><div class="comparison-grid"><section><p class="eyebrow">FROM ENDLESS SKY</p><h3>Authored continuation</h3><p class="muted">Reference only · never sent to the live model</p><div id="target" class="prose"></div></section><section><p class="eyebrow">BENCHMARK</p><h3 id="saved-title">Saved response</h3><p id="saved-status" class="muted"></p><div id="saved-response" class="prose"></div><details id="saved-activity"><summary>Recorded model activity</summary><pre id="saved-trace"></pre></details></section><section><p class="eyebrow">YOUR PLAYTHROUGH</p><h3 id="played-title">Latest reply</h3><p id="played-status" class="muted"></p><div id="played-response" class="prose"></div></section></div></dialog>
+<dialog id="context" aria-labelledby="context-title"><div class="dialog-header"><h2 id="context-title">Scene briefing</h2><button id="context-close" aria-label="Close briefing">✕</button></div><div id="briefing" class="prose"></div><details><summary>Scene metadata and sources</summary><pre id="metadata"></pre></details></dialog>
+<script id="samples-data" type="application/json">__SAMPLE_DATA__</script>
+</body>
+</html>
